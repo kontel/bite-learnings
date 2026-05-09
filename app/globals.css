@@ -122,4 +122,59 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  /* Custom Scrollbar Styles */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: oklch(0.30 0.02 260) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+    border-radius: 4px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: oklch(0.30 0.02 260);
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: oklch(0.40 0.03 260);
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* Thin scrollbar variant for smaller containers */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  /* Primary colored scrollbar for accent areas */
+  .scrollbar-primary {
+    scrollbar-color: oklch(0.70 0.18 195 / 0.5) transparent;
+  }
+
+  .scrollbar-primary::-webkit-scrollbar-thumb {
+    background: oklch(0.70 0.18 195 / 0.5);
+  }
+
+  .scrollbar-primary::-webkit-scrollbar-thumb:hover {
+    background: oklch(0.70 0.18 195 / 0.7);
+  }
 }
