@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import { cn } from "@/lib/utils"
 import {
   Dialog,
@@ -10,7 +10,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Copy, Check, ExternalLink, Sparkles, MessageSquare, Zap, Brain, Flame, BookOpen, Target, Clock } from "lucide-react"
+import { Copy, Check, ExternalLink, Sparkles, MessageSquare, Zap, Brain, Flame, BookOpen, Target, Clock, TrendingUp, Calendar, ArrowUpDown, Grid3X3, BarChart3 } from "lucide-react"
 
 type Category = 
   | "system-design"
@@ -21,8 +21,12 @@ type Category =
   | "architecture"
   | "networking"
   | "ai-ml"
+  | "frontend"
+  | "backend"
 
 type Difficulty = "beginner" | "intermediate" | "advanced"
+
+type SortMode = "default" | "most-visited" | "recently-visited" | "least-visited" | "difficulty"
 
 interface SubTopic {
   title: string
@@ -104,6 +108,20 @@ const categoryColors: Record<Category, { bg: string; border: string; text: strin
     glow: "shadow-pink-500/30",
     solid: "bg-pink-500"
   },
+  "frontend": { 
+    bg: "bg-sky-500/20", 
+    border: "border-sky-500/50", 
+    text: "text-sky-400",
+    glow: "shadow-sky-500/30",
+    solid: "bg-sky-500"
+  },
+  "backend": { 
+    bg: "bg-indigo-500/20", 
+    border: "border-indigo-500/50", 
+    text: "text-indigo-400",
+    glow: "shadow-indigo-500/30",
+    solid: "bg-indigo-500"
+  },
 }
 
 const categoryLabels: Record<Category, string> = {
@@ -115,16 +133,18 @@ const categoryLabels: Record<Category, string> = {
   "architecture": "Architecture Patterns",
   "networking": "Networking & Protocols",
   "ai-ml": "AI & Machine Learning",
+  "frontend": "Frontend",
+  "backend": "Backend",
 }
 
-const difficultyConfig: Record<Difficulty, { label: string; color: string; icon: string }> = {
-  beginner: { label: "Beginner", color: "text-emerald-400 bg-emerald-500/20", icon: "1" },
-  intermediate: { label: "Intermediate", color: "text-amber-400 bg-amber-500/20", icon: "2" },
-  advanced: { label: "Advanced", color: "text-rose-400 bg-rose-500/20", icon: "3" },
+const difficultyConfig: Record<Difficulty, { label: string; color: string; icon: string; order: number }> = {
+  beginner: { label: "Beginner", color: "text-emerald-400 bg-emerald-500/20", icon: "1", order: 1 },
+  intermediate: { label: "Intermediate", color: "text-amber-400 bg-amber-500/20", icon: "2", order: 2 },
+  advanced: { label: "Advanced", color: "text-rose-400 bg-rose-500/20", icon: "3", order: 3 },
 }
 
 const elements: Element[] = [
-  // Row 1 - Core fundamentals
+  // System Design fundamentals
   { 
     symbol: "API", 
     name: "API Design", 
@@ -246,7 +266,7 @@ const elements: Element[] = [
     }
   },
   
-  // Row 2 - Data layer
+  // Database topics
   { 
     symbol: "Sq", 
     name: "SQL", 
@@ -367,32 +387,12 @@ const elements: Element[] = [
       roadmapUrl: "https://roadmap.sh/postgresql-dba"
     }
   },
-  { 
-    symbol: "Sc", 
-    name: "Scaling DB", 
-    number: 13, 
-    category: "database", 
-    description: "7 strategies to scale databases",
-    subTopics: [
-      { title: "Vertical Scaling", description: "Adding more CPU, RAM, and storage" },
-      { title: "Read Replicas", description: "Scaling reads with replica nodes" },
-      { title: "Connection Pooling", description: "Efficient database connection management" },
-      { title: "Query Caching", description: "Caching query results for performance" },
-      { title: "Database Proxies", description: "ProxySQL, PgBouncer, and connection routing" },
-    ],
-    roadmap: {
-      difficulty: "advanced",
-      estimatedHours: 25,
-      prerequisites: ["Database Administration", "Performance Tuning"],
-      roadmapUrl: "https://roadmap.sh/system-design"
-    }
-  },
   
-  // Row 3 - Cloud & Infra
+  // Cloud & Infrastructure
   { 
     symbol: "Aw", 
     name: "AWS", 
-    number: 14, 
+    number: 13, 
     category: "cloud", 
     description: "Amazon Web Services cheat sheet",
     subTopics: [
@@ -412,7 +412,7 @@ const elements: Element[] = [
   { 
     symbol: "K8", 
     name: "Kubernetes", 
-    number: 15, 
+    number: 14, 
     category: "cloud", 
     description: "Container orchestration platform",
     subTopics: [
@@ -432,7 +432,7 @@ const elements: Element[] = [
   { 
     symbol: "Sv", 
     name: "Serverless", 
-    number: 16, 
+    number: 15, 
     category: "cloud", 
     description: "Function-as-a-Service architecture",
     subTopics: [
@@ -452,7 +452,7 @@ const elements: Element[] = [
   { 
     symbol: "Mq", 
     name: "Message Queue", 
-    number: 17, 
+    number: 16, 
     category: "architecture", 
     description: "Async communication patterns",
     subTopics: [
@@ -472,7 +472,7 @@ const elements: Element[] = [
   { 
     symbol: "Ms", 
     name: "Microservices", 
-    number: 18, 
+    number: 17, 
     category: "architecture", 
     description: "Distributed service architecture",
     subTopics: [
@@ -492,7 +492,7 @@ const elements: Element[] = [
   { 
     symbol: "Mn", 
     name: "Monolith", 
-    number: 19, 
+    number: 18, 
     category: "architecture", 
     description: "Single unified application",
     subTopics: [
@@ -510,11 +510,11 @@ const elements: Element[] = [
     }
   },
   
-  // Row 4 - Security
+  // Security
   { 
     symbol: "Oa", 
     name: "OAuth 2.0", 
-    number: 20, 
+    number: 19, 
     category: "security", 
     description: "Authorization framework explained",
     subTopics: [
@@ -534,7 +534,7 @@ const elements: Element[] = [
   { 
     symbol: "Jw", 
     name: "JWT", 
-    number: 21, 
+    number: 20, 
     category: "security", 
     description: "JSON Web Tokens for auth",
     subTopics: [
@@ -554,7 +554,7 @@ const elements: Element[] = [
   { 
     symbol: "Hs", 
     name: "HTTPS", 
-    number: 22, 
+    number: 21, 
     category: "security", 
     description: "Secure HTTP communication",
     subTopics: [
@@ -574,7 +574,7 @@ const elements: Element[] = [
   { 
     symbol: "Fw", 
     name: "Firewall", 
-    number: 23, 
+    number: 22, 
     category: "security", 
     description: "Network security barriers",
     subTopics: [
@@ -594,7 +594,7 @@ const elements: Element[] = [
   { 
     symbol: "En", 
     name: "Encryption", 
-    number: 24, 
+    number: 23, 
     category: "security", 
     description: "Data protection techniques",
     subTopics: [
@@ -612,11 +612,11 @@ const elements: Element[] = [
     }
   },
   
-  // Row 5 - Networking
+  // Networking
   { 
     symbol: "Dn", 
     name: "DNS", 
-    number: 25, 
+    number: 24, 
     category: "networking", 
     description: "Domain Name System resolution",
     subTopics: [
@@ -636,7 +636,7 @@ const elements: Element[] = [
   { 
     symbol: "Tc", 
     name: "TCP/IP", 
-    number: 26, 
+    number: 25, 
     category: "networking", 
     description: "Network protocol fundamentals",
     subTopics: [
@@ -656,7 +656,7 @@ const elements: Element[] = [
   { 
     symbol: "Ws", 
     name: "WebSocket", 
-    number: 27, 
+    number: 26, 
     category: "networking", 
     description: "Real-time bidirectional comms",
     subTopics: [
@@ -676,7 +676,7 @@ const elements: Element[] = [
   { 
     symbol: "Ht", 
     name: "HTTP", 
-    number: 28, 
+    number: 27, 
     category: "networking", 
     description: "Web protocol basics",
     subTopics: [
@@ -696,7 +696,7 @@ const elements: Element[] = [
   { 
     symbol: "Np", 
     name: "8 Protocols", 
-    number: 29, 
+    number: 28, 
     category: "networking", 
     description: "8 popular network protocols",
     subTopics: [
@@ -713,10 +713,12 @@ const elements: Element[] = [
       roadmapUrl: "https://roadmap.sh/backend"
     }
   },
+  
+  // System Design Patterns
   { 
     symbol: "Se", 
     name: "Search", 
-    number: 30, 
+    number: 29, 
     category: "system-design", 
     description: "How search engines work",
     subTopics: [
@@ -733,12 +735,10 @@ const elements: Element[] = [
       roadmapUrl: "https://roadmap.sh/system-design"
     }
   },
-  
-  // Row 6 - System Design Patterns
   { 
     symbol: "Cr", 
     name: "Caching", 
-    number: 31, 
+    number: 30, 
     category: "system-design", 
     description: "Data caching strategies",
     subTopics: [
@@ -758,7 +758,7 @@ const elements: Element[] = [
   { 
     symbol: "Rt", 
     name: "Rate Limit", 
-    number: 32, 
+    number: 31, 
     category: "system-design", 
     description: "API throttling techniques",
     subTopics: [
@@ -778,7 +778,7 @@ const elements: Element[] = [
   { 
     symbol: "Cb", 
     name: "Circuit Break", 
-    number: 33, 
+    number: 32, 
     category: "system-design", 
     description: "Fault tolerance pattern",
     subTopics: [
@@ -798,7 +798,7 @@ const elements: Element[] = [
   { 
     symbol: "Sg", 
     name: "Saga Pattern", 
-    number: 34, 
+    number: 33, 
     category: "architecture", 
     description: "Distributed transactions",
     subTopics: [
@@ -818,7 +818,7 @@ const elements: Element[] = [
   { 
     symbol: "Ev", 
     name: "Event Driven", 
-    number: 35, 
+    number: 34, 
     category: "architecture", 
     description: "Event-based architecture",
     subTopics: [
@@ -838,7 +838,7 @@ const elements: Element[] = [
   { 
     symbol: "Cq", 
     name: "CQRS", 
-    number: 36, 
+    number: 35, 
     category: "architecture", 
     description: "Command Query Separation",
     subTopics: [
@@ -856,11 +856,11 @@ const elements: Element[] = [
     }
   },
   
-  // Row 7 - AI/ML & Modern
+  // AI/ML topics
   { 
     symbol: "Gp", 
     name: "ChatGPT", 
-    number: 37, 
+    number: 36, 
     category: "ai-ml", 
     description: "How ChatGPT works",
     subTopics: [
@@ -880,7 +880,7 @@ const elements: Element[] = [
   { 
     symbol: "Ll", 
     name: "LLMs", 
-    number: 38, 
+    number: 37, 
     category: "ai-ml", 
     description: "Large Language Models",
     subTopics: [
@@ -900,7 +900,7 @@ const elements: Element[] = [
   { 
     symbol: "Vc", 
     name: "Vector DB", 
-    number: 39, 
+    number: 38, 
     category: "ai-ml", 
     description: "Embeddings and similarity",
     subTopics: [
@@ -918,9 +918,195 @@ const elements: Element[] = [
     }
   },
   { 
+    symbol: "Ag", 
+    name: "AI Agents", 
+    number: 39, 
+    category: "ai-ml", 
+    description: "Autonomous AI systems",
+    subTopics: [
+      { title: "Agent Architecture", description: "Planning, reasoning, and action loops" },
+      { title: "Tool Usage", description: "Function calling and API integration" },
+      { title: "Memory Systems", description: "Short and long-term memory patterns" },
+      { title: "Multi-Agent Systems", description: "Agent collaboration and orchestration" },
+      { title: "Safety & Guardrails", description: "Controlling agent behavior" },
+    ],
+    roadmap: {
+      difficulty: "advanced",
+      estimatedHours: 30,
+      prerequisites: ["LLMs", "Prompt Engineering"],
+      roadmapUrl: "https://roadmap.sh/ai-engineer"
+    }
+  },
+  
+  // Frontend topics (from roadmap.sh)
+  { 
+    symbol: "Re", 
+    name: "React", 
+    number: 40, 
+    category: "frontend", 
+    description: "Component-based UI library",
+    subTopics: [
+      { title: "Hooks Deep Dive", description: "useState, useEffect, useContext, and custom hooks" },
+      { title: "Component Patterns", description: "HOCs, render props, compound components" },
+      { title: "State Management", description: "Context, Redux, Zustand, and Jotai" },
+      { title: "Performance", description: "Memoization, lazy loading, and Suspense" },
+      { title: "Server Components", description: "React Server Components and streaming" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 50,
+      prerequisites: ["JavaScript", "HTML/CSS"],
+      roadmapUrl: "https://roadmap.sh/react"
+    }
+  },
+  { 
+    symbol: "Ts", 
+    name: "TypeScript", 
+    number: 41, 
+    category: "frontend", 
+    description: "Typed JavaScript superset",
+    subTopics: [
+      { title: "Type System", description: "Basic and advanced types" },
+      { title: "Generics", description: "Type parameters and constraints" },
+      { title: "Utility Types", description: "Partial, Pick, Omit, and custom utilities" },
+      { title: "Type Guards", description: "Narrowing and discriminated unions" },
+      { title: "Declaration Files", description: "Creating and using .d.ts files" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 35,
+      prerequisites: ["JavaScript"],
+      roadmapUrl: "https://roadmap.sh/typescript"
+    }
+  },
+  { 
+    symbol: "Nx", 
+    name: "Next.js", 
+    number: 42, 
+    category: "frontend", 
+    description: "React framework for production",
+    subTopics: [
+      { title: "App Router", description: "File-based routing and layouts" },
+      { title: "Data Fetching", description: "Server actions and caching strategies" },
+      { title: "Rendering Modes", description: "SSR, SSG, ISR, and streaming" },
+      { title: "Middleware", description: "Edge functions and request handling" },
+      { title: "Optimization", description: "Image, font, and script optimization" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 40,
+      prerequisites: ["React", "Node.js"],
+      roadmapUrl: "https://roadmap.sh/react"
+    }
+  },
+  { 
+    symbol: "Tw", 
+    name: "Tailwind", 
+    number: 43, 
+    category: "frontend", 
+    description: "Utility-first CSS framework",
+    subTopics: [
+      { title: "Utility Classes", description: "Layout, spacing, typography, and colors" },
+      { title: "Responsive Design", description: "Breakpoints and mobile-first approach" },
+      { title: "Customization", description: "Theme configuration and plugins" },
+      { title: "Component Patterns", description: "Extracting and composing utilities" },
+      { title: "Dark Mode", description: "Theme switching and color schemes" },
+    ],
+    roadmap: {
+      difficulty: "beginner",
+      estimatedHours: 15,
+      prerequisites: ["CSS Basics"],
+      roadmapUrl: "https://roadmap.sh/frontend"
+    }
+  },
+  
+  // Backend topics (from roadmap.sh)
+  { 
+    symbol: "No", 
+    name: "Node.js", 
+    number: 44, 
+    category: "backend", 
+    description: "JavaScript runtime environment",
+    subTopics: [
+      { title: "Event Loop", description: "Understanding the async execution model" },
+      { title: "Streams", description: "Processing data in chunks" },
+      { title: "Modules", description: "CommonJS and ES modules" },
+      { title: "Worker Threads", description: "Parallel processing in Node" },
+      { title: "Performance", description: "Profiling and optimization techniques" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 45,
+      prerequisites: ["JavaScript"],
+      roadmapUrl: "https://roadmap.sh/nodejs"
+    }
+  },
+  { 
+    symbol: "Py", 
+    name: "Python", 
+    number: 45, 
+    category: "backend", 
+    description: "Versatile programming language",
+    subTopics: [
+      { title: "Async Programming", description: "asyncio and concurrent execution" },
+      { title: "Web Frameworks", description: "Django, FastAPI, and Flask" },
+      { title: "Type Hints", description: "Static typing with mypy" },
+      { title: "Package Management", description: "pip, poetry, and virtual environments" },
+      { title: "Testing", description: "pytest and test-driven development" },
+    ],
+    roadmap: {
+      difficulty: "beginner",
+      estimatedHours: 50,
+      prerequisites: ["Basic Programming"],
+      roadmapUrl: "https://roadmap.sh/python"
+    }
+  },
+  { 
+    symbol: "Go", 
+    name: "Golang", 
+    number: 46, 
+    category: "backend", 
+    description: "Fast, concurrent language",
+    subTopics: [
+      { title: "Goroutines", description: "Lightweight concurrency primitives" },
+      { title: "Channels", description: "Communication between goroutines" },
+      { title: "Interfaces", description: "Implicit interface implementation" },
+      { title: "Error Handling", description: "Explicit error handling patterns" },
+      { title: "Standard Library", description: "HTTP, encoding, and testing" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 40,
+      prerequisites: ["Basic Programming"],
+      roadmapUrl: "https://roadmap.sh/golang"
+    }
+  },
+  { 
+    symbol: "Rs", 
+    name: "Rust", 
+    number: 47, 
+    category: "backend", 
+    description: "Memory-safe systems language",
+    subTopics: [
+      { title: "Ownership", description: "Borrow checker and memory safety" },
+      { title: "Lifetimes", description: "Reference validity and scoping" },
+      { title: "Traits", description: "Shared behavior and generics" },
+      { title: "Error Handling", description: "Result, Option, and the ? operator" },
+      { title: "Async Rust", description: "Tokio and async/await" },
+    ],
+    roadmap: {
+      difficulty: "advanced",
+      estimatedHours: 60,
+      prerequisites: ["Systems Programming"],
+      roadmapUrl: "https://roadmap.sh/rust"
+    }
+  },
+  
+  // DevOps & Deployment
+  { 
     symbol: "Py", 
     name: "Deploy", 
-    number: 40, 
+    number: 48, 
     category: "devops", 
     description: "How companies ship code",
     subTopics: [
@@ -938,9 +1124,51 @@ const elements: Element[] = [
     }
   },
   { 
+    symbol: "Ob", 
+    name: "Observability", 
+    number: 49, 
+    category: "devops", 
+    description: "Monitoring and debugging",
+    subTopics: [
+      { title: "Logging", description: "Structured logging and log aggregation" },
+      { title: "Metrics", description: "Prometheus, Grafana, and dashboards" },
+      { title: "Tracing", description: "Distributed tracing with OpenTelemetry" },
+      { title: "Alerting", description: "Alert rules and incident response" },
+      { title: "APM", description: "Application Performance Monitoring" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 30,
+      prerequisites: ["Cloud Basics", "Microservices"],
+      roadmapUrl: "https://roadmap.sh/devops"
+    }
+  },
+  { 
+    symbol: "Tf", 
+    name: "Terraform", 
+    number: 50, 
+    category: "devops", 
+    description: "Infrastructure as Code",
+    subTopics: [
+      { title: "HCL Syntax", description: "HashiCorp Configuration Language" },
+      { title: "State Management", description: "Remote state and locking" },
+      { title: "Modules", description: "Reusable infrastructure components" },
+      { title: "Providers", description: "AWS, GCP, Azure, and more" },
+      { title: "Best Practices", description: "Workspaces, environments, and CI/CD" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 35,
+      prerequisites: ["Cloud Basics", "Linux"],
+      roadmapUrl: "https://roadmap.sh/devops"
+    }
+  },
+  
+  // System Design Core
+  { 
     symbol: "Cp", 
     name: "Code Principles", 
-    number: 41, 
+    number: 51, 
     category: "system-design", 
     description: "10 coding principles",
     subTopics: [
@@ -960,7 +1188,7 @@ const elements: Element[] = [
   { 
     symbol: "Sp", 
     name: "System Perf", 
-    number: 42, 
+    number: 52, 
     category: "system-design", 
     description: "Performance optimization",
     subTopics: [
@@ -977,16 +1205,181 @@ const elements: Element[] = [
       roadmapUrl: "https://roadmap.sh/system-design"
     }
   },
+  { 
+    symbol: "Ds", 
+    name: "Data Structures", 
+    number: 53, 
+    category: "system-design", 
+    description: "Essential data structures",
+    subTopics: [
+      { title: "Arrays & Linked Lists", description: "Sequential and linked storage" },
+      { title: "Trees & Graphs", description: "Hierarchical and networked data" },
+      { title: "Hash Tables", description: "O(1) lookups and collision handling" },
+      { title: "Heaps & Queues", description: "Priority queues and FIFO structures" },
+      { title: "Tries", description: "Prefix trees for string operations" },
+    ],
+    roadmap: {
+      difficulty: "beginner",
+      estimatedHours: 40,
+      prerequisites: ["Basic Programming"],
+      roadmapUrl: "https://roadmap.sh/datastructures-and-algorithms"
+    }
+  },
+  { 
+    symbol: "Al", 
+    name: "Algorithms", 
+    number: 54, 
+    category: "system-design", 
+    description: "Core algorithm patterns",
+    subTopics: [
+      { title: "Sorting", description: "Quicksort, mergesort, and comparisons" },
+      { title: "Searching", description: "Binary search and variations" },
+      { title: "Dynamic Programming", description: "Memoization and tabulation" },
+      { title: "Graph Algorithms", description: "BFS, DFS, Dijkstra, and more" },
+      { title: "Big O Notation", description: "Time and space complexity analysis" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 50,
+      prerequisites: ["Data Structures"],
+      roadmapUrl: "https://roadmap.sh/datastructures-and-algorithms"
+    }
+  },
+  
+  // Additional advanced topics
+  { 
+    symbol: "Gc", 
+    name: "GCP", 
+    number: 55, 
+    category: "cloud", 
+    description: "Google Cloud Platform",
+    subTopics: [
+      { title: "Compute Engine", description: "VMs, managed instance groups" },
+      { title: "Cloud Functions", description: "Serverless event-driven compute" },
+      { title: "BigQuery", description: "Serverless data warehouse" },
+      { title: "Cloud Run", description: "Containerized serverless" },
+      { title: "GKE", description: "Managed Kubernetes" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 50,
+      prerequisites: ["Linux", "Networking"],
+      roadmapUrl: "https://roadmap.sh/devops"
+    }
+  },
+  { 
+    symbol: "Az", 
+    name: "Azure", 
+    number: 56, 
+    category: "cloud", 
+    description: "Microsoft Azure cloud",
+    subTopics: [
+      { title: "Azure VMs", description: "Virtual machines and scale sets" },
+      { title: "Azure Functions", description: "Serverless compute" },
+      { title: "Azure DevOps", description: "CI/CD pipelines and repos" },
+      { title: "Cosmos DB", description: "Multi-model global database" },
+      { title: "AKS", description: "Azure Kubernetes Service" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 50,
+      prerequisites: ["Linux", "Networking"],
+      roadmapUrl: "https://roadmap.sh/devops"
+    }
+  },
+  { 
+    symbol: "Pg", 
+    name: "PostgreSQL", 
+    number: 57, 
+    category: "database", 
+    description: "Advanced SQL database",
+    subTopics: [
+      { title: "JSONB", description: "Native JSON storage and querying" },
+      { title: "Extensions", description: "PostGIS, pg_trgm, and more" },
+      { title: "Partitioning", description: "Table partitioning strategies" },
+      { title: "Replication", description: "Streaming and logical replication" },
+      { title: "Performance Tuning", description: "Query optimization and vacuuming" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 40,
+      prerequisites: ["SQL"],
+      roadmapUrl: "https://roadmap.sh/postgresql-dba"
+    }
+  },
+  { 
+    symbol: "Ml", 
+    name: "ML Ops", 
+    number: 58, 
+    category: "ai-ml", 
+    description: "ML in production",
+    subTopics: [
+      { title: "Model Deployment", description: "Serving models at scale" },
+      { title: "Feature Stores", description: "Managing ML features" },
+      { title: "Model Monitoring", description: "Drift detection and alerts" },
+      { title: "A/B Testing", description: "Experiment tracking and analysis" },
+      { title: "CI/CD for ML", description: "Automated training pipelines" },
+    ],
+    roadmap: {
+      difficulty: "advanced",
+      estimatedHours: 35,
+      prerequisites: ["ML Basics", "DevOps"],
+      roadmapUrl: "https://roadmap.sh/mlops"
+    }
+  },
+  { 
+    symbol: "Ddd", 
+    name: "DDD", 
+    number: 59, 
+    category: "architecture", 
+    description: "Domain Driven Design",
+    subTopics: [
+      { title: "Bounded Contexts", description: "Defining domain boundaries" },
+      { title: "Aggregates", description: "Consistency boundaries and roots" },
+      { title: "Value Objects", description: "Immutable domain concepts" },
+      { title: "Domain Events", description: "Communicating changes" },
+      { title: "Ubiquitous Language", description: "Shared vocabulary with domain experts" },
+    ],
+    roadmap: {
+      difficulty: "advanced",
+      estimatedHours: 30,
+      prerequisites: ["OOP", "Software Architecture"],
+      roadmapUrl: "https://roadmap.sh/software-architect"
+    }
+  },
+  { 
+    symbol: "Tst", 
+    name: "Testing", 
+    number: 60, 
+    category: "devops", 
+    description: "Software testing strategies",
+    subTopics: [
+      { title: "Unit Testing", description: "Testing individual components" },
+      { title: "Integration Testing", description: "Testing component interactions" },
+      { title: "E2E Testing", description: "End-to-end user flow testing" },
+      { title: "TDD", description: "Test-driven development workflow" },
+      { title: "Mocking", description: "Isolating dependencies in tests" },
+    ],
+    roadmap: {
+      difficulty: "intermediate",
+      estimatedHours: 30,
+      prerequisites: ["Basic Programming"],
+      roadmapUrl: "https://roadmap.sh/qa"
+    }
+  },
 ]
 
 // Heatmap storage key
 const HEATMAP_STORAGE_KEY = "periodic-table-heatmap"
 
+interface HeatmapEntry {
+  visits: number
+  lastVisited: string
+  actions: number
+}
+
 interface HeatmapData {
-  [elementNumber: number]: {
-    visits: number
-    lastVisited: string
-  }
+  [elementNumber: number]: HeatmapEntry
 }
 
 function useHeatmap() {
@@ -1001,10 +1394,28 @@ function useHeatmap() {
 
   const recordVisit = useCallback((elementNumber: number) => {
     setHeatmapData((prev) => {
+      const existing = prev[elementNumber] || { visits: 0, actions: 0 }
       const updated = {
         ...prev,
         [elementNumber]: {
-          visits: (prev[elementNumber]?.visits || 0) + 1,
+          visits: existing.visits + 1,
+          actions: existing.actions,
+          lastVisited: new Date().toISOString(),
+        },
+      }
+      localStorage.setItem(HEATMAP_STORAGE_KEY, JSON.stringify(updated))
+      return updated
+    })
+  }, [])
+
+  const recordAction = useCallback((elementNumber: number) => {
+    setHeatmapData((prev) => {
+      const existing = prev[elementNumber] || { visits: 0, actions: 0, lastVisited: new Date().toISOString() }
+      const updated = {
+        ...prev,
+        [elementNumber]: {
+          ...existing,
+          actions: existing.actions + 1,
           lastVisited: new Date().toISOString(),
         },
       }
@@ -1022,7 +1433,23 @@ function useHeatmap() {
     return 4
   }, [heatmapData])
 
-  return { heatmapData, recordVisit, getHeatLevel }
+  const getRecencyLevel = useCallback((elementNumber: number): number => {
+    const lastVisited = heatmapData[elementNumber]?.lastVisited
+    if (!lastVisited) return 0
+    
+    const daysSince = Math.floor((Date.now() - new Date(lastVisited).getTime()) / (1000 * 60 * 60 * 24))
+    if (daysSince === 0) return 4 // Today
+    if (daysSince <= 3) return 3 // This week
+    if (daysSince <= 7) return 2 // Last week
+    if (daysSince <= 30) return 1 // This month
+    return 0 // Older
+  }, [heatmapData])
+
+  const getElementData = useCallback((elementNumber: number): HeatmapEntry | null => {
+    return heatmapData[elementNumber] || null
+  }, [heatmapData])
+
+  return { heatmapData, recordVisit, recordAction, getHeatLevel, getRecencyLevel, getElementData }
 }
 
 function generatePrompt(element: Element, selectedSubTopic?: SubTopic): string {
@@ -1079,50 +1506,73 @@ interface LLMProvider {
 const llmProviders: LLMProvider[] = [
   {
     name: "Claude",
-    icon: <Sparkles className="w-4 h-4" />,
+    icon: <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
     color: "bg-orange-500/20 border-orange-500/50 text-orange-400 hover:bg-orange-500/30",
     getUrl: (prompt: string) => `https://claude.ai/new?q=${encodeURIComponent(prompt)}`
   },
   {
     name: "ChatGPT",
-    icon: <MessageSquare className="w-4 h-4" />,
+    icon: <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
     color: "bg-emerald-500/20 border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/30",
     getUrl: (prompt: string) => `https://chat.openai.com/?q=${encodeURIComponent(prompt)}`
   },
   {
     name: "Grok",
-    icon: <Zap className="w-4 h-4" />,
+    icon: <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
     color: "bg-blue-500/20 border-blue-500/50 text-blue-400 hover:bg-blue-500/30",
     getUrl: (prompt: string) => `https://grok.x.ai/?q=${encodeURIComponent(prompt)}`
   },
   {
     name: "Gemini",
-    icon: <Brain className="w-4 h-4" />,
+    icon: <Brain className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
     color: "bg-violet-500/20 border-violet-500/50 text-violet-400 hover:bg-violet-500/30",
     getUrl: (prompt: string) => `https://gemini.google.com/app?q=${encodeURIComponent(prompt)}`
   },
 ]
 
-function HeatmapIndicator({ level }: { level: number }) {
+function formatTimeAgo(dateStr: string): string {
+  const date = new Date(dateStr)
+  const now = new Date()
+  const diffMs = now.getTime() - date.getTime()
+  const diffMins = Math.floor(diffMs / 60000)
+  const diffHours = Math.floor(diffMs / 3600000)
+  const diffDays = Math.floor(diffMs / 86400000)
+  
+  if (diffMins < 1) return "Just now"
+  if (diffMins < 60) return `${diffMins}m ago`
+  if (diffHours < 24) return `${diffHours}h ago`
+  if (diffDays === 1) return "Yesterday"
+  if (diffDays < 7) return `${diffDays}d ago`
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`
+  return `${Math.floor(diffDays / 30)}mo ago`
+}
+
+function HeatmapIndicator({ level, recency }: { level: number; recency: number }) {
   if (level === 0) return null
   
-  const flames = Array(level).fill(0)
-  
   return (
-    <div className="absolute -top-1 -right-1 flex items-center gap-px z-10">
-      {flames.map((_, i) => (
+    <div className="absolute -top-0.5 -right-0.5 sm:-top-1 sm:-right-1 flex items-center gap-px z-10">
+      <div className={cn(
+        "w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full flex items-center justify-center",
+        level === 1 && "bg-amber-400/40",
+        level === 2 && "bg-orange-400/50",
+        level === 3 && "bg-orange-500/60",
+        level >= 4 && "bg-rose-500/70",
+      )}>
         <Flame 
-          key={i} 
           className={cn(
-            "w-2.5 h-2.5 md:w-3 md:h-3",
-            level === 1 && "text-amber-400/70",
-            level === 2 && "text-orange-400/80",
-            level === 3 && "text-orange-500/90",
-            level === 4 && "text-rose-500",
+            "w-1.5 h-1.5 sm:w-2 sm:h-2",
+            level === 1 && "text-amber-300",
+            level === 2 && "text-orange-300",
+            level === 3 && "text-orange-400",
+            level >= 4 && "text-rose-400",
           )}
           fill="currentColor"
         />
-      ))}
+      </div>
+      {recency >= 3 && (
+        <div className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+      )}
     </div>
   )
 }
@@ -1131,12 +1581,16 @@ function ElementDialog({
   element, 
   open, 
   onOpenChange,
-  onVisit
+  onVisit,
+  onAction,
+  elementData
 }: { 
   element: Element | null
   open: boolean
   onOpenChange: (open: boolean) => void
   onVisit: (elementNumber: number) => void
+  onAction: (elementNumber: number) => void
+  elementData: HeatmapEntry | null
 }) {
   const [copied, setCopied] = useState(false)
   const [selectedSubTopic, setSelectedSubTopic] = useState<number | null>(null)
@@ -1145,6 +1599,8 @@ function ElementDialog({
     if (open && element) {
       onVisit(element.number)
     }
+    // Reset selection when dialog opens/closes
+    setSelectedSubTopic(null)
   }, [open, element, onVisit])
   
   if (!element) return null
@@ -1157,100 +1613,128 @@ function ElementDialog({
   const copyToClipboard = async () => {
     await navigator.clipboard.writeText(prompt)
     setCopied(true)
+    onAction(element.number)
     setTimeout(() => setCopied(false), 2000)
+  }
+
+  const handleLLMClick = () => {
+    onAction(element.number)
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={cn(
-        "w-[95vw] max-w-3xl max-h-[90vh] overflow-y-auto p-4 md:p-6",
+        "w-[95vw] max-w-3xl max-h-[85vh] overflow-y-auto p-3 sm:p-4 md:p-6 scrollbar-thin",
         "bg-card/95 backdrop-blur-xl border-2",
         colors.border
       )}>
         <DialogHeader>
-          <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4">
+          <div className="flex items-start gap-2 sm:gap-3 md:gap-4">
             <div className={cn(
-              "w-14 h-14 sm:w-16 sm:h-16 rounded-xl flex items-center justify-center border-2 text-xl sm:text-2xl font-bold font-mono shrink-0",
+              "w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-lg sm:rounded-xl flex items-center justify-center border-2 text-lg sm:text-xl md:text-2xl font-bold font-mono shrink-0",
               colors.bg,
               colors.border,
               colors.text
             )}>
               {element.symbol}
             </div>
-            <div className="flex-1 min-w-0 w-full">
-              <DialogTitle className="text-xl sm:text-2xl font-bold text-foreground">
+            <div className="flex-1 min-w-0">
+              <DialogTitle className="text-lg sm:text-xl md:text-2xl font-bold text-foreground leading-tight">
                 {element.name}
               </DialogTitle>
-              <DialogDescription className={cn("text-sm font-medium mt-1", colors.text)}>
+              <DialogDescription className={cn("text-xs sm:text-sm font-medium mt-0.5 sm:mt-1", colors.text)}>
                 {categoryLabels[element.category]}
               </DialogDescription>
-              <p className="text-sm text-muted-foreground mt-2">
+              <p className="text-xs sm:text-sm text-muted-foreground mt-1 sm:mt-2 line-clamp-2">
                 {element.description}
               </p>
             </div>
           </div>
         </DialogHeader>
 
+        {/* Learning Activity Stats */}
+        {elementData && (
+          <div className="mt-3 sm:mt-4 p-2 sm:p-3 rounded-lg bg-secondary/50 border border-border">
+            <div className="flex items-center gap-2 mb-2">
+              <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
+              <span className="text-xs sm:text-sm font-medium text-foreground">Your Learning Activity</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="text-center">
+                <div className="text-base sm:text-lg md:text-xl font-bold text-foreground">{elementData.visits}</div>
+                <div className="text-[10px] sm:text-xs text-muted-foreground">Visits</div>
+              </div>
+              <div className="text-center">
+                <div className="text-base sm:text-lg md:text-xl font-bold text-foreground">{elementData.actions}</div>
+                <div className="text-[10px] sm:text-xs text-muted-foreground">Actions</div>
+              </div>
+              <div className="text-center">
+                <div className="text-xs sm:text-sm font-medium text-primary">{formatTimeAgo(elementData.lastVisited)}</div>
+                <div className="text-[10px] sm:text-xs text-muted-foreground">Last Visit</div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Roadmap.sh Data */}
-        <div className="mt-4 sm:mt-6 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-          <div className={cn("p-2 sm:p-3 rounded-lg border", difficulty.color, "border-current/30")}>
-            <div className="flex items-center gap-1.5 mb-1">
-              <Target className="w-3 h-3 sm:w-4 sm:h-4" />
-              <span className="text-[10px] sm:text-xs font-medium">Difficulty</span>
+        <div className="mt-3 sm:mt-4 md:mt-6 grid grid-cols-3 gap-1.5 sm:gap-2 md:gap-3">
+          <div className={cn("p-1.5 sm:p-2 md:p-3 rounded-lg border", difficulty.color, "border-current/30")}>
+            <div className="flex items-center gap-1 sm:gap-1.5 mb-0.5 sm:mb-1">
+              <Target className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4" />
+              <span className="text-[9px] sm:text-[10px] md:text-xs font-medium">Difficulty</span>
             </div>
-            <span className="text-xs sm:text-sm font-bold">{difficulty.label}</span>
+            <span className="text-[10px] sm:text-xs md:text-sm font-bold">{difficulty.label}</span>
           </div>
-          <div className="p-2 sm:p-3 rounded-lg border bg-blue-500/20 border-blue-500/30 text-blue-400">
-            <div className="flex items-center gap-1.5 mb-1">
-              <Clock className="w-3 h-3 sm:w-4 sm:h-4" />
-              <span className="text-[10px] sm:text-xs font-medium">Est. Time</span>
+          <div className="p-1.5 sm:p-2 md:p-3 rounded-lg border bg-blue-500/20 border-blue-500/30 text-blue-400">
+            <div className="flex items-center gap-1 sm:gap-1.5 mb-0.5 sm:mb-1">
+              <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4" />
+              <span className="text-[9px] sm:text-[10px] md:text-xs font-medium">Time</span>
             </div>
-            <span className="text-xs sm:text-sm font-bold">{element.roadmap.estimatedHours}h</span>
+            <span className="text-[10px] sm:text-xs md:text-sm font-bold">{element.roadmap.estimatedHours}h</span>
           </div>
-          <div className="col-span-2 p-2 sm:p-3 rounded-lg border bg-violet-500/20 border-violet-500/30 text-violet-400">
-            <div className="flex items-center gap-1.5 mb-1">
-              <BookOpen className="w-3 h-3 sm:w-4 sm:h-4" />
-              <span className="text-[10px] sm:text-xs font-medium">Prerequisites</span>
+          <div className="p-1.5 sm:p-2 md:p-3 rounded-lg border bg-violet-500/20 border-violet-500/30 text-violet-400">
+            <div className="flex items-center gap-1 sm:gap-1.5 mb-0.5 sm:mb-1">
+              <BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4" />
+              <span className="text-[9px] sm:text-[10px] md:text-xs font-medium">Prerequisites</span>
             </div>
-            <span className="text-xs sm:text-sm font-medium">
+            <span className="text-[10px] sm:text-xs md:text-sm font-medium line-clamp-1">
               {element.roadmap.prerequisites.length > 0 
-                ? element.roadmap.prerequisites.join(', ')
-                : 'None - Start here!'
-              }
+                ? element.roadmap.prerequisites[0]
+                : 'None'}
             </span>
           </div>
         </div>
 
         {/* Sub-topics Grid */}
-        <div className="mt-4 sm:mt-6">
-          <h3 className="text-sm font-semibold text-foreground mb-2 sm:mb-3 flex items-center gap-2">
-            <span className={cn("w-2 h-2 rounded-full", colors.bg, colors.border, "border")} />
+        <div className="mt-3 sm:mt-4 md:mt-6">
+          <h3 className="text-xs sm:text-sm font-semibold text-foreground mb-2 sm:mb-3 flex items-center gap-2">
+            <span className={cn("w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full", colors.bg, colors.border, "border")} />
             Explore Sub-topics
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-1.5 sm:gap-2">
             {element.subTopics.map((subTopic, index) => (
               <button
                 key={index}
                 onClick={() => setSelectedSubTopic(selectedSubTopic === index ? null : index)}
                 className={cn(
-                  "p-2.5 sm:p-3 rounded-lg border text-left transition-all",
+                  "p-2 sm:p-2.5 md:p-3 rounded-lg border text-left transition-all",
                   selectedSubTopic === index
                     ? cn(colors.bg, colors.border, "shadow-lg", colors.glow)
                     : "bg-secondary/50 border-border hover:border-foreground/30"
                 )}
               >
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-1.5 sm:gap-2">
                   <span className={cn(
-                    "text-[10px] sm:text-xs font-mono px-1.5 py-0.5 rounded shrink-0",
+                    "text-[9px] sm:text-[10px] md:text-xs font-mono px-1 sm:px-1.5 py-0.5 rounded shrink-0",
                     colors.bg, colors.text
                   )}>
                     {(index + 1).toString().padStart(2, '0')}
                   </span>
-                  <div className="min-w-0">
-                    <h4 className="text-xs sm:text-sm font-medium text-foreground line-clamp-1">
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-[11px] sm:text-xs md:text-sm font-medium text-foreground line-clamp-1">
                       {subTopic.title}
                     </h4>
-                    <p className="text-[10px] sm:text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                    <p className="text-[9px] sm:text-[10px] md:text-xs text-muted-foreground mt-0.5 line-clamp-1 sm:line-clamp-2">
                       {subTopic.description}
                     </p>
                   </div>
@@ -1261,94 +1745,93 @@ function ElementDialog({
         </div>
 
         {/* LLM Prompt Section */}
-        <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-border">
-          <h3 className="text-sm font-semibold text-foreground mb-2 sm:mb-3 flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-primary" />
-            Deep Dive with AI
+        <div className="mt-3 sm:mt-4 md:mt-6 pt-3 sm:pt-4 md:pt-6 border-t border-border">
+          <h3 className="text-xs sm:text-sm font-semibold text-foreground mb-2 sm:mb-3 flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
+            <span>Deep Dive with AI</span>
             {selectedSubTopic !== null && (
-              <span className={cn("text-xs px-2 py-0.5 rounded", colors.bg, colors.text)}>
-                Focused on: {element.subTopics[selectedSubTopic].title}
+              <span className={cn("text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded", colors.bg, colors.text)}>
+                {element.subTopics[selectedSubTopic].title}
               </span>
             )}
           </h3>
-          <p className="text-xs text-muted-foreground mb-3 sm:mb-4">
-            Use this comprehensive prompt to explore this topic in depth with your favorite LLM.
-          </p>
 
           {/* Prompt Preview */}
           <div className="relative group">
-            <div className="bg-secondary/50 rounded-lg p-3 sm:p-4 border border-border max-h-32 sm:max-h-40 overflow-y-auto">
-              <pre className="text-[10px] sm:text-xs text-muted-foreground whitespace-pre-wrap font-mono">
-                {prompt.slice(0, 400)}...
+            <div className="bg-secondary/50 rounded-lg p-2 sm:p-3 md:p-4 border border-border max-h-24 sm:max-h-32 md:max-h-40 overflow-y-auto scrollbar-thin">
+              <pre className="text-[9px] sm:text-[10px] md:text-xs text-muted-foreground whitespace-pre-wrap font-mono">
+                {prompt.slice(0, 300)}...
               </pre>
             </div>
             <Button
               variant="outline"
               size="sm"
               onClick={copyToClipboard}
-              className="absolute top-2 right-2 h-7 sm:h-8 gap-1.5 sm:gap-2 text-xs"
+              className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 h-6 sm:h-7 md:h-8 gap-1 sm:gap-1.5 md:gap-2 text-[10px] sm:text-xs px-2 sm:px-3"
             >
               {copied ? (
                 <>
-                  <Check className="w-3 h-3" />
+                  <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                   <span className="hidden sm:inline">Copied!</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3 h-3" />
-                  <span className="hidden sm:inline">Copy Prompt</span>
+                  <Copy className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                  <span className="hidden sm:inline">Copy</span>
                 </>
               )}
             </Button>
           </div>
 
           {/* LLM Provider Buttons */}
-          <div className="mt-3 sm:mt-4 grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+          <div className="mt-2 sm:mt-3 md:mt-4 grid grid-cols-2 gap-1.5 sm:gap-2">
             {llmProviders.map((provider) => (
               <a
                 key={provider.name}
                 href={provider.getUrl(prompt)}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={handleLLMClick}
                 className={cn(
-                  "inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-lg border text-xs sm:text-sm font-medium transition-all",
+                  "inline-flex items-center justify-center gap-1 sm:gap-1.5 md:gap-2 px-2 sm:px-3 md:px-4 py-1.5 sm:py-2 rounded-lg border text-[10px] sm:text-xs md:text-sm font-medium transition-all",
                   provider.color
                 )}
               >
                 {provider.icon}
-                <span className="hidden xs:inline">Open in</span> {provider.name}
-                <ExternalLink className="w-3 h-3 opacity-60 hidden sm:block" />
+                {provider.name}
               </a>
             ))}
           </div>
         </div>
 
         {/* External Links */}
-        <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="mt-3 sm:mt-4 md:mt-6 pt-3 sm:pt-4 md:pt-6 border-t border-border grid grid-cols-2 gap-1.5 sm:gap-2">
           <a
             href={`https://bytebytego.com/guides/`}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleLLMClick}
             className={cn(
-              "flex items-center justify-center gap-2 w-full py-2.5 sm:py-3 rounded-lg border-2 transition-all text-sm",
+              "flex items-center justify-center gap-1.5 sm:gap-2 w-full py-2 sm:py-2.5 md:py-3 rounded-lg border-2 transition-all text-[10px] sm:text-xs md:text-sm",
               colors.bg, colors.border, colors.text,
               "hover:scale-[1.02]"
             )}
           >
             <span className="font-mono font-bold">Bb</span>
-            ByteByteGo
-            <ExternalLink className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            <span className="hidden xs:inline">ByteByteGo</span>
+            <ExternalLink className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4" />
           </a>
           {element.roadmap.roadmapUrl && (
             <a
               href={element.roadmap.roadmapUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 w-full py-2.5 sm:py-3 rounded-lg border-2 transition-all text-sm bg-emerald-500/20 border-emerald-500/50 text-emerald-400 hover:scale-[1.02]"
+              onClick={handleLLMClick}
+              className="flex items-center justify-center gap-1.5 sm:gap-2 w-full py-2 sm:py-2.5 md:py-3 rounded-lg border-2 transition-all text-[10px] sm:text-xs md:text-sm bg-emerald-500/20 border-emerald-500/50 text-emerald-400 hover:scale-[1.02]"
             >
-              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              roadmap.sh
-              <ExternalLink className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4" />
+              <span className="hidden xs:inline">roadmap.sh</span>
+              <ExternalLink className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4" />
             </a>
           )}
         </div>
@@ -1361,6 +1844,8 @@ function ElementCard({
   element, 
   isSelected,
   heatLevel,
+  recencyLevel,
+  elementData,
   onHover,
   onLeave,
   onClick
@@ -1368,6 +1853,8 @@ function ElementCard({
   element: Element
   isSelected: boolean
   heatLevel: number
+  recencyLevel: number
+  elementData: HeatmapEntry | null
   onHover: () => void
   onLeave: () => void
   onClick: () => void
@@ -1379,35 +1866,42 @@ function ElementCard({
     <button
       onClick={onClick}
       className={cn(
-        "group relative w-full h-full flex flex-col items-center justify-center p-1 sm:p-1.5 md:p-2 rounded-md sm:rounded-lg border-2 transition-all duration-300 cursor-pointer",
+        "group relative w-full aspect-square flex flex-col items-center justify-center p-0.5 xs:p-1 sm:p-1.5 md:p-2 rounded sm:rounded-md md:rounded-lg border transition-all duration-300 cursor-pointer overflow-hidden",
         colors.bg,
         colors.border,
         isSelected 
-          ? cn("scale-105 sm:scale-110 z-10 shadow-lg", colors.glow) 
-          : "hover:scale-105 hover:z-10"
+          ? cn("scale-105 sm:scale-110 z-10 shadow-lg border-2", colors.glow) 
+          : "hover:scale-105 hover:z-10 hover:border-2"
       )}
       onMouseEnter={onHover}
       onMouseLeave={onLeave}
     >
       {/* Heatmap indicator */}
-      <HeatmapIndicator level={heatLevel} />
+      <HeatmapIndicator level={heatLevel} recency={recencyLevel} />
       
       {/* Element number */}
-      <span className="absolute top-0.5 left-0.5 sm:top-1 sm:left-1 text-[6px] sm:text-[8px] md:text-[10px] text-muted-foreground font-mono">
+      <span className="absolute top-px left-px xs:top-0.5 xs:left-0.5 sm:top-1 sm:left-1 text-[5px] xs:text-[6px] sm:text-[8px] md:text-[10px] text-muted-foreground font-mono">
         {element.number}
       </span>
       
       {/* Difficulty indicator */}
       <span className={cn(
-        "absolute top-0.5 right-0.5 sm:top-1 sm:right-1 w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full",
+        "absolute bottom-px left-px xs:bottom-0.5 xs:left-0.5 sm:bottom-1 sm:left-1 w-0.5 h-0.5 xs:w-1 xs:h-1 sm:w-1.5 sm:h-1.5 rounded-full",
         element.roadmap.difficulty === "beginner" && "bg-emerald-400",
         element.roadmap.difficulty === "intermediate" && "bg-amber-400",
         element.roadmap.difficulty === "advanced" && "bg-rose-400",
       )} title={difficulty.label} />
       
+      {/* Visit count indicator */}
+      {elementData && elementData.visits > 0 && (
+        <span className="absolute bottom-px right-px xs:bottom-0.5 xs:right-0.5 sm:bottom-1 sm:right-1 text-[5px] xs:text-[6px] sm:text-[7px] md:text-[8px] text-muted-foreground font-mono">
+          {elementData.visits}x
+        </span>
+      )}
+      
       {/* Symbol */}
       <span className={cn(
-        "text-sm sm:text-lg md:text-2xl lg:text-3xl font-bold font-mono transition-all leading-none",
+        "text-[10px] xs:text-xs sm:text-base md:text-lg lg:text-2xl font-bold font-mono transition-all leading-none",
         colors.text,
         "group-hover:scale-110"
       )}>
@@ -1415,7 +1909,7 @@ function ElementCard({
       </span>
       
       {/* Name */}
-      <span className="text-[5px] sm:text-[7px] md:text-[9px] lg:text-xs text-foreground/80 text-center leading-tight mt-0.5 line-clamp-1 px-0.5">
+      <span className="text-[4px] xs:text-[5px] sm:text-[7px] md:text-[8px] lg:text-[10px] text-foreground/80 text-center leading-tight mt-0.5 line-clamp-1 px-0.5 max-w-full">
         {element.name}
       </span>
     </button>
@@ -1424,17 +1918,17 @@ function ElementCard({
 
 function Legend() {
   return (
-    <div className="flex flex-wrap justify-center gap-x-3 gap-y-2 sm:gap-x-4 sm:gap-y-3 mt-6 sm:mt-8">
+    <div className="flex flex-wrap justify-center gap-x-2 gap-y-1.5 sm:gap-x-3 sm:gap-y-2 md:gap-x-4 md:gap-y-3 mt-4 sm:mt-6 md:mt-8">
       {(Object.keys(categoryColors) as Category[]).map((category) => {
         const colors = categoryColors[category]
         return (
           <div key={category} className="flex items-center gap-1 sm:gap-1.5">
             <div className={cn(
-              "w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-4 md:h-4 rounded-sm border",
+              "w-2 h-2 sm:w-2.5 sm:h-2.5 md:w-3 md:h-3 lg:w-4 lg:h-4 rounded-sm border",
               colors.bg,
               colors.border
             )} />
-            <span className="text-[10px] sm:text-xs md:text-sm text-muted-foreground">
+            <span className="text-[8px] sm:text-[10px] md:text-xs lg:text-sm text-muted-foreground">
               {categoryLabels[category]}
             </span>
           </div>
@@ -1446,159 +1940,257 @@ function Legend() {
 
 function DifficultyLegend() {
   return (
-    <div className="flex flex-wrap justify-center gap-x-3 gap-y-2 sm:gap-x-4 mt-3 sm:mt-4">
+    <div className="flex flex-wrap justify-center gap-x-2 gap-y-1.5 sm:gap-x-3 sm:gap-y-2 md:gap-x-4 mt-2 sm:mt-3 md:mt-4">
       {(Object.keys(difficultyConfig) as Difficulty[]).map((diff) => {
         const config = difficultyConfig[diff]
         return (
           <div key={diff} className="flex items-center gap-1 sm:gap-1.5">
             <div className={cn(
-              "w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full",
+              "w-1 h-1 sm:w-1.5 sm:h-1.5 md:w-2 md:h-2 rounded-full",
               diff === "beginner" && "bg-emerald-400",
               diff === "intermediate" && "bg-amber-400",
               diff === "advanced" && "bg-rose-400",
             )} />
-            <span className="text-[10px] sm:text-xs text-muted-foreground">
+            <span className="text-[8px] sm:text-[10px] md:text-xs text-muted-foreground">
               {config.label}
             </span>
           </div>
         )
       })}
       <div className="flex items-center gap-1 sm:gap-1.5">
-        <Flame className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-orange-400" fill="currentColor" />
-        <span className="text-[10px] sm:text-xs text-muted-foreground">
-          Visit count
+        <Flame className="w-2 h-2 sm:w-2.5 sm:h-2.5 md:w-3 md:h-3 text-orange-400" fill="currentColor" />
+        <span className="text-[8px] sm:text-[10px] md:text-xs text-muted-foreground">
+          Visits
+        </span>
+      </div>
+      <div className="flex items-center gap-1 sm:gap-1.5">
+        <div className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+        <span className="text-[8px] sm:text-[10px] md:text-xs text-muted-foreground">
+          Recent
         </span>
       </div>
     </div>
   )
 }
 
+const sortModeLabels: Record<SortMode, string> = {
+  "default": "Default",
+  "most-visited": "Most Visited",
+  "recently-visited": "Recent",
+  "least-visited": "Least Visited",
+  "difficulty": "Difficulty"
+}
+
 export function PeriodicTable() {
   const [hoveredElement, setHoveredElement] = useState<Element | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null)
+  const [sortMode, setSortMode] = useState<SortMode>("default")
   const [dialogElement, setDialogElement] = useState<Element | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const { recordVisit, getHeatLevel } = useHeatmap()
+  const { heatmapData, recordVisit, recordAction, getHeatLevel, getRecencyLevel, getElementData } = useHeatmap()
 
-  // Organize elements into a periodic table layout
-  const rows = [
-    elements.slice(0, 6),   // Row 1: 6 elements
-    elements.slice(6, 13),  // Row 2: 7 elements
-    elements.slice(13, 19), // Row 3: 6 elements
-    elements.slice(19, 24), // Row 4: 5 elements
-    elements.slice(24, 30), // Row 5: 6 elements
-    elements.slice(30, 36), // Row 6: 6 elements
-    elements.slice(36, 42), // Row 7: 6 elements
-  ]
+  // Sort elements based on mode
+  const sortedElements = useMemo(() => {
+    const filtered = selectedCategory 
+      ? elements.filter(e => e.category === selectedCategory)
+      : [...elements]
+    
+    switch (sortMode) {
+      case "most-visited":
+        return filtered.sort((a, b) => {
+          const aVisits = heatmapData[a.number]?.visits || 0
+          const bVisits = heatmapData[b.number]?.visits || 0
+          return bVisits - aVisits
+        })
+      case "least-visited":
+        return filtered.sort((a, b) => {
+          const aVisits = heatmapData[a.number]?.visits || 0
+          const bVisits = heatmapData[b.number]?.visits || 0
+          return aVisits - bVisits
+        })
+      case "recently-visited":
+        return filtered.sort((a, b) => {
+          const aDate = heatmapData[a.number]?.lastVisited || "1970-01-01"
+          const bDate = heatmapData[b.number]?.lastVisited || "1970-01-01"
+          return new Date(bDate).getTime() - new Date(aDate).getTime()
+        })
+      case "difficulty":
+        return filtered.sort((a, b) => {
+          return difficultyConfig[a.roadmap.difficulty].order - difficultyConfig[b.roadmap.difficulty].order
+        })
+      default:
+        return filtered
+    }
+  }, [selectedCategory, sortMode, heatmapData])
+
+  // Organize elements into rows for grid display
+  const getGridRows = () => {
+    if (sortMode !== "default" || selectedCategory) {
+      // When sorted or filtered, use a simple grid
+      return [sortedElements]
+    }
+    // Default periodic table layout
+    return [
+      elements.slice(0, 6),   // Row 1: 6 elements
+      elements.slice(6, 12),  // Row 2: 6 elements
+      elements.slice(12, 18), // Row 3: 6 elements
+      elements.slice(18, 24), // Row 4: 6 elements
+      elements.slice(24, 29), // Row 5: 5 elements
+      elements.slice(29, 35), // Row 6: 6 elements
+      elements.slice(35, 42), // Row 7: 7 elements
+      elements.slice(42, 48), // Row 8: 6 elements
+      elements.slice(48, 54), // Row 9: 6 elements
+      elements.slice(54, 60), // Row 10: 6 elements
+    ]
+  }
 
   const handleElementClick = (element: Element) => {
     setDialogElement(element)
     setDialogOpen(true)
   }
 
+  const isUsingGrid = sortMode !== "default" || selectedCategory !== null
+
   return (
     <div className="w-full max-w-7xl mx-auto px-2 sm:px-4">
       {/* Header */}
-      <div className="text-center mb-6 sm:mb-8 md:mb-12">
-        <div className="inline-flex items-center gap-2 mb-3 sm:mb-4 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-primary/10 border border-primary/30">
-          <span className="text-xs sm:text-sm md:text-base font-mono text-primary">Bb</span>
-          <span className="text-[10px] sm:text-xs md:text-sm text-muted-foreground">ByteByteGo + roadmap.sh</span>
+      <div className="text-center mb-4 sm:mb-6 md:mb-8 lg:mb-12">
+        <div className="inline-flex items-center gap-1.5 sm:gap-2 mb-2 sm:mb-3 md:mb-4 px-2 sm:px-3 md:px-4 py-1 sm:py-1.5 md:py-2 rounded-full bg-primary/10 border border-primary/30">
+          <span className="text-[10px] sm:text-xs md:text-sm lg:text-base font-mono text-primary">Bb</span>
+          <span className="text-[8px] sm:text-[10px] md:text-xs lg:text-sm text-muted-foreground">ByteByteGo + roadmap.sh</span>
         </div>
-        <h1 className="text-2xl sm:text-3xl md:text-5xl lg:text-6xl font-bold text-foreground mb-2 sm:mb-3 text-balance">
+        <h1 className="text-xl sm:text-2xl md:text-4xl lg:text-5xl xl:text-6xl font-bold text-foreground mb-1 sm:mb-2 md:mb-3 text-balance leading-tight">
           Periodic Table of
           <span className="block text-primary">Byte-Sized Learning</span>
         </h1>
-        <p className="text-xs sm:text-sm md:text-lg text-muted-foreground max-w-2xl mx-auto text-pretty px-4">
-          Succinct graphical explanations to engineering topics. Click any element to explore in depth.
+        <p className="text-[10px] sm:text-xs md:text-sm lg:text-base text-muted-foreground max-w-2xl mx-auto text-pretty px-2 sm:px-4">
+          {elements.length} engineering topics. Click any element to explore in depth with AI.
         </p>
       </div>
 
-      {/* Category Filter */}
-      <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 mb-4 sm:mb-6 md:mb-8 px-2">
-        <button
-          onClick={() => setSelectedCategory(null)}
-          className={cn(
-            "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[10px] sm:text-xs md:text-sm font-medium transition-all border",
-            selectedCategory === null
-              ? "bg-foreground text-background border-foreground"
-              : "bg-transparent text-foreground/70 border-border hover:border-foreground/50"
-          )}
-        >
-          All
-        </button>
-        {(Object.keys(categoryColors) as Category[]).map((category) => {
-          const colors = categoryColors[category]
-          return (
+      {/* Controls */}
+      <div className="flex flex-col gap-2 sm:gap-3 mb-3 sm:mb-4 md:mb-6 lg:mb-8">
+        {/* Sort Mode */}
+        <div className="flex flex-wrap justify-center gap-1 sm:gap-1.5 md:gap-2">
+          <div className="flex items-center gap-1 sm:gap-1.5 mr-1 sm:mr-2">
+            <ArrowUpDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 text-muted-foreground" />
+            <span className="text-[9px] sm:text-[10px] md:text-xs text-muted-foreground">Sort:</span>
+          </div>
+          {(Object.keys(sortModeLabels) as SortMode[]).map((mode) => (
             <button
-              key={category}
-              onClick={() => setSelectedCategory(category === selectedCategory ? null : category)}
+              key={mode}
+              onClick={() => setSortMode(mode)}
               className={cn(
-                "px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[10px] sm:text-xs md:text-sm font-medium transition-all border",
-                selectedCategory === category
-                  ? cn(colors.bg, colors.border, colors.text)
+                "px-1.5 sm:px-2 md:px-3 py-0.5 sm:py-1 md:py-1.5 rounded-full text-[8px] sm:text-[10px] md:text-xs font-medium transition-all border",
+                sortMode === mode
+                  ? "bg-primary text-primary-foreground border-primary"
                   : "bg-transparent text-foreground/70 border-border hover:border-foreground/50"
               )}
             >
-              <span className="hidden sm:inline">{categoryLabels[category]}</span>
-              <span className="sm:hidden">{categoryLabels[category].split(' ')[0]}</span>
+              {sortModeLabels[mode]}
             </button>
-          )
-        })}
+          ))}
+        </div>
+
+        {/* Category Filter */}
+        <div className="flex flex-wrap justify-center gap-1 sm:gap-1.5 md:gap-2 px-1 sm:px-2">
+          <button
+            onClick={() => setSelectedCategory(null)}
+            className={cn(
+              "px-1.5 sm:px-2 md:px-3 py-0.5 sm:py-1 md:py-1.5 rounded-full text-[8px] sm:text-[10px] md:text-xs font-medium transition-all border",
+              selectedCategory === null
+                ? "bg-foreground text-background border-foreground"
+                : "bg-transparent text-foreground/70 border-border hover:border-foreground/50"
+            )}
+          >
+            All
+          </button>
+          {(Object.keys(categoryColors) as Category[]).map((category) => {
+            const colors = categoryColors[category]
+            return (
+              <button
+                key={category}
+                onClick={() => setSelectedCategory(category === selectedCategory ? null : category)}
+                className={cn(
+                  "px-1.5 sm:px-2 md:px-3 py-0.5 sm:py-1 md:py-1.5 rounded-full text-[8px] sm:text-[10px] md:text-xs font-medium transition-all border",
+                  selectedCategory === category
+                    ? cn(colors.bg, colors.border, colors.text)
+                    : "bg-transparent text-foreground/70 border-border hover:border-foreground/50"
+                )}
+              >
+                <span className="hidden md:inline">{categoryLabels[category]}</span>
+                <span className="md:hidden">{categoryLabels[category].split(' ')[0].slice(0, 6)}</span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {/* Periodic Table Grid */}
       <div className="relative">
-        <div className="flex flex-col gap-1 sm:gap-1.5 md:gap-2">
-          {rows.map((row, rowIndex) => (
-            <div 
-              key={rowIndex} 
-              className="grid justify-center gap-1 sm:gap-1.5 md:gap-2"
-              style={{
-                gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))`,
-                maxWidth: `${row.length * 90 + (row.length - 1) * 8}px`,
-                margin: '0 auto'
-              }}
-            >
-              {row.map((element) => {
-                const isFiltered = selectedCategory !== null && element.category !== selectedCategory
-                return (
-                  <div 
+        {isUsingGrid ? (
+          // Flexible grid for sorted/filtered view
+          <div className="grid grid-cols-5 xs:grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-0.5 xs:gap-1 sm:gap-1.5 md:gap-2">
+            {sortedElements.map((element) => (
+              <ElementCard 
+                key={element.number}
+                element={element}
+                isSelected={hoveredElement?.number === element.number}
+                heatLevel={getHeatLevel(element.number)}
+                recencyLevel={getRecencyLevel(element.number)}
+                elementData={getElementData(element.number)}
+                onHover={() => setHoveredElement(element)}
+                onLeave={() => setHoveredElement(null)}
+                onClick={() => handleElementClick(element)}
+              />
+            ))}
+          </div>
+        ) : (
+          // Periodic table layout
+          <div className="flex flex-col gap-0.5 xs:gap-1 sm:gap-1.5 md:gap-2">
+            {getGridRows().map((row, rowIndex) => (
+              <div 
+                key={rowIndex} 
+                className="grid justify-center gap-0.5 xs:gap-1 sm:gap-1.5 md:gap-2"
+                style={{
+                  gridTemplateColumns: `repeat(${Math.min(row.length, 10)}, minmax(0, 1fr))`,
+                  maxWidth: `${Math.min(row.length, 10) * 70 + (Math.min(row.length, 10) - 1) * 8}px`,
+                  margin: '0 auto'
+                }}
+              >
+                {row.map((element) => (
+                  <ElementCard 
                     key={element.number}
-                    className={cn(
-                      "aspect-square w-[42px] sm:w-[55px] md:w-[70px] lg:w-[85px] transition-all duration-300",
-                      isFiltered ? "opacity-20 scale-95" : "opacity-100"
-                    )}
-                  >
-                    <ElementCard 
-                      element={element}
-                      isSelected={hoveredElement?.number === element.number}
-                      heatLevel={getHeatLevel(element.number)}
-                      onHover={() => setHoveredElement(element)}
-                      onLeave={() => setHoveredElement(null)}
-                      onClick={() => handleElementClick(element)}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          ))}
-        </div>
+                    element={element}
+                    isSelected={hoveredElement?.number === element.number}
+                    heatLevel={getHeatLevel(element.number)}
+                    recencyLevel={getRecencyLevel(element.number)}
+                    elementData={getElementData(element.number)}
+                    onHover={() => setHoveredElement(element)}
+                    onLeave={() => setHoveredElement(null)}
+                    onClick={() => handleElementClick(element)}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
 
-        {/* Hover Info Panel - Hidden on mobile, shown on md+ */}
+        {/* Hover Info Panel - Hidden on mobile, shown on lg+ */}
         <div 
           className={cn(
-            "hidden md:block absolute top-1/2 right-0 -translate-y-1/2",
-            "w-56 lg:w-64 p-3 lg:p-4 rounded-xl",
+            "hidden lg:block fixed top-1/2 right-4 -translate-y-1/2",
+            "w-52 xl:w-60 p-3 xl:p-4 rounded-xl",
             "bg-card/95 backdrop-blur-sm border-2 border-border shadow-xl",
-            "transition-all duration-300",
+            "transition-all duration-300 z-50",
             hoveredElement ? "opacity-100 translate-x-0" : "opacity-0 translate-x-4 pointer-events-none"
           )}
         >
           {hoveredElement && (
             <>
-              <div className="flex items-start gap-2 lg:gap-3 mb-2 lg:mb-3">
+              <div className="flex items-start gap-2 xl:gap-3 mb-2 xl:mb-3">
                 <div className={cn(
-                  "w-10 h-10 lg:w-12 lg:h-12 rounded-lg flex items-center justify-center border-2 text-base lg:text-xl font-bold font-mono",
+                  "w-10 h-10 xl:w-12 xl:h-12 rounded-lg flex items-center justify-center border-2 text-base xl:text-xl font-bold font-mono",
                   categoryColors[hoveredElement.category].bg,
                   categoryColors[hoveredElement.category].border,
                   categoryColors[hoveredElement.category].text
@@ -1606,22 +2198,22 @@ export function PeriodicTable() {
                   {hoveredElement.symbol}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm lg:text-base font-semibold text-foreground truncate">
+                  <h3 className="text-sm xl:text-base font-semibold text-foreground truncate">
                     {hoveredElement.name}
                   </h3>
                   <span className={cn(
-                    "text-[10px] lg:text-xs font-medium",
+                    "text-[10px] xl:text-xs font-medium",
                     categoryColors[hoveredElement.category].text
                   )}>
                     {categoryLabels[hoveredElement.category]}
                   </span>
                 </div>
               </div>
-              <p className="text-xs lg:text-sm text-muted-foreground leading-relaxed line-clamp-2">
+              <p className="text-xs xl:text-sm text-muted-foreground leading-relaxed line-clamp-2">
                 {hoveredElement.description}
               </p>
-              <div className="mt-2 lg:mt-3 pt-2 lg:pt-3 border-t border-border">
-                <div className="flex items-center justify-between text-[10px] lg:text-xs">
+              <div className="mt-2 xl:mt-3 pt-2 xl:pt-3 border-t border-border">
+                <div className="flex items-center justify-between text-[10px] xl:text-xs">
                   <span className={cn(
                     "px-1.5 py-0.5 rounded",
                     difficultyConfig[hoveredElement.roadmap.difficulty].color
@@ -1629,15 +2221,25 @@ export function PeriodicTable() {
                     {difficultyConfig[hoveredElement.roadmap.difficulty].label}
                   </span>
                   <span className="text-muted-foreground">
-                    {hoveredElement.roadmap.estimatedHours}h to learn
+                    {hoveredElement.roadmap.estimatedHours}h
                   </span>
                 </div>
               </div>
+              {getElementData(hoveredElement.number) && (
+                <div className="mt-2 pt-2 border-t border-border flex items-center justify-between text-[10px] xl:text-xs">
+                  <span className="text-muted-foreground">
+                    {getElementData(hoveredElement.number)?.visits || 0} visits
+                  </span>
+                  <span className="text-primary">
+                    {formatTimeAgo(getElementData(hoveredElement.number)?.lastVisited || "")}
+                  </span>
+                </div>
+              )}
               <div className="mt-2 flex items-center gap-1.5">
-                <span className="text-[10px] lg:text-xs text-primary font-medium">
-                  Click to explore {hoveredElement.subTopics.length} sub-topics
+                <span className="text-[10px] xl:text-xs text-primary font-medium">
+                  Click to explore
                 </span>
-                <Sparkles className="w-2.5 h-2.5 lg:w-3 lg:h-3 text-primary" />
+                <Sparkles className="w-2.5 h-2.5 xl:w-3 xl:h-3 text-primary" />
               </div>
             </>
           )}
@@ -1649,22 +2251,24 @@ export function PeriodicTable() {
       <DifficultyLegend />
 
       {/* Footer Stats */}
-      <div className="flex flex-wrap justify-center gap-4 sm:gap-6 md:gap-12 mt-6 sm:mt-8 md:mt-12 pt-6 sm:pt-8 border-t border-border">
+      <div className="flex flex-wrap justify-center gap-3 sm:gap-4 md:gap-6 lg:gap-12 mt-4 sm:mt-6 md:mt-8 lg:mt-12 pt-4 sm:pt-6 md:pt-8 border-t border-border">
         <div className="text-center">
-          <div className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{elements.length}</div>
-          <div className="text-[10px] sm:text-xs md:text-sm text-muted-foreground">Elements</div>
+          <div className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold text-foreground">{elements.length}</div>
+          <div className="text-[8px] sm:text-[10px] md:text-xs lg:text-sm text-muted-foreground">Elements</div>
         </div>
         <div className="text-center">
-          <div className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{Object.keys(categoryColors).length}</div>
-          <div className="text-[10px] sm:text-xs md:text-sm text-muted-foreground">Categories</div>
+          <div className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold text-foreground">{Object.keys(categoryColors).length}</div>
+          <div className="text-[8px] sm:text-[10px] md:text-xs lg:text-sm text-muted-foreground">Categories</div>
         </div>
         <div className="text-center">
-          <div className="text-xl sm:text-2xl md:text-3xl font-bold text-primary">1M+</div>
-          <div className="text-[10px] sm:text-xs md:text-sm text-muted-foreground">Developers</div>
+          <div className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold text-primary">1M+</div>
+          <div className="text-[8px] sm:text-[10px] md:text-xs lg:text-sm text-muted-foreground">Developers</div>
         </div>
         <div className="text-center">
-          <div className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">82K+</div>
-          <div className="text-[10px] sm:text-xs md:text-sm text-muted-foreground">GitHub Stars</div>
+          <div className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold text-foreground">
+            {Object.values(heatmapData).reduce((sum, d) => sum + d.visits, 0)}
+          </div>
+          <div className="text-[8px] sm:text-[10px] md:text-xs lg:text-sm text-muted-foreground">Your Visits</div>
         </div>
       </div>
 
@@ -1674,6 +2278,8 @@ export function PeriodicTable() {
         open={dialogOpen} 
         onOpenChange={setDialogOpen}
         onVisit={recordVisit}
+        onAction={recordAction}
+        elementData={dialogElement ? getElementData(dialogElement.number) : null}
       />
     </div>
   )
